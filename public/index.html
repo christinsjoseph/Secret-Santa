@@ -34,6 +34,8 @@ label{display:grid;gap:5px;font-weight:600}small{font-weight:400;font-size:14px}
 .check{display:flex;align-items:center;gap:10px}.check input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--red)}
 .go{background:linear-gradient(#dc3550,#b5152d);color:#fff;font-size:18px;box-shadow:0 6px 18px rgba(120,8,30,.5),inset 0 1px 0 rgba(255,255,255,.4)}
 .err{color:#ffc9cf;font-weight:600}.err:empty{display:none}
+.addrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin:6px 0 10px}.addrow .go{min-width:84px}#nerr{margin-bottom:10px}
+#nl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}#nl:empty{display:none}#nl button{display:flex;align-items:center;gap:9px;min-height:44px;padding:8px 14px;border-radius:22px;text-align:left}#nl span{overflow-wrap:anywhere}#nl b{color:var(--red);font-size:20px;line-height:1}#nl .new{animation:pop .35s cubic-bezier(.3,1.5,.5,1)}
 #pairs{display:flex;flex-wrap:wrap;gap:8px}#pairs:empty{display:none}#pairs button{font-size:14px;overflow-wrap:anywhere}
 ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}li span:first-child{overflow-wrap:anywhere}
 .big{font-size:clamp(50px,14vw,84px);text-shadow:0 0 26px rgba(255,190,170,.75)}.mid{text-align:center;padding:40px 22px}.mid .big{animation:name .7s cubic-bezier(.3,1.5,.5,1) backwards}@keyframes name{from{opacity:0;transform:scale(.4)}}
@@ -77,25 +79,35 @@ function home(){
   const past=store.get('events',[]),f=store.get('draft',{title:'Secret Santa',names:'',day:'',noswap:false,pairs:[]});
   app.innerHTML='<h1>Start a Secret Santa</h1><p>Add everyone, then send one link to the group. Each person picks their name and sees only who they are buying for.</p><form class="card" id="f">'+
   '<label for="title">Event name<input id="title" maxlength="60"></label>'+
-  '<label for="names">Who is playing? One name per line, including you<textarea id="names" rows="8"></textarea><small id="count"></small></label>'+
+  '<div><label for="nm">Who is playing? Include yourself</label><div class="addrow"><input id="nm" maxlength="400" placeholder="Type a name" autocomplete="off" autocapitalize="words" enterkeyhint="enter"><button type="button" class="go" id="addn">Add</button></div><p class="err" id="nerr" role="alert"></p><div id="nl"></div><small id="count" role="status"></small></div>'+
   '<label for="day">Gift exchange date (optional)<input id="day" type="date"></label>'+
   '<div><label for="pa">People who should not get each other (optional)</label><div class="two" style="margin:6px 0 10px"><select id="pa" aria-label="First person"></select><select id="pb" aria-label="Second person"></select></div><button type="button" id="add">Block this pair</button></div><div id="pairs"></div>'+
   '<label class="check" for="noswap"><input type="checkbox" id="noswap">Two people can\'t draw each other</label>'+
   '<button class="go" id="go">Create event</button><p class="err" id="err" role="alert"></p></form>'+
   (past.length?'<div class="dark"><h2>Your events</h2>'+past.map(p=>'<p style="margin-top:8px"><a href="/m/'+esc(p.id)+'#'+esc(p.key)+'">'+esc(p.title)+'</a></p>').join('')+'</div>':'');
-  const list=()=>[...new Set($('names').value.split('\n').map(x=>x.replace(/\s+/g,' ').trim().slice(0,40)).filter(Boolean))];
-  const raw=()=>$('names').value.split('\n').filter(x=>x.trim());
-  const sync=()=>{const n=list();$('count').textContent=raw().length+(raw().length===1?' person':' people');
-    ['pa','pb'].forEach((i,k)=>{const v=$(i).value;$(i).innerHTML=n.map(x=>'<option>'+esc(x)+'</option>').join('');$(i).value=n.includes(v)?v:(n[k]??n[0]??'')});
+  let names=f.names.split('\n').filter(Boolean);
+  const same=(a,b)=>a.toLowerCase()===b.toLowerCase();
+  // Adds one name, or several at once if they are separated by commas or new lines.
+  const addNames=t=>{const dup=[],before=names.length;for(let n of t.split(/[\n,]/)){n=n.replace(/\s+/g,' ').trim().slice(0,40);if(!n)continue;if(names.some(x=>same(x,n)))dup.push(n);else if(names.length<60)names.push(n);else{$('nerr').textContent='One event can have up to 60 people.';break}}
+    if(dup.length)$('nerr').textContent=dup.join(', ')+(dup.length>1?' are':' is')+' already on the list. If it\'s someone else, add an initial.';
+    $('nm').value=dup.length===1&&names.length===before?dup[0]:'';sync(before);return !dup.length};
+  const sync=(from=1e9)=>{const n=names;f.names=n.join('\n');$('count').textContent=n.length?n.length+(n.length===1?' person':' people')+' added. Tap a name to remove it.':'Nobody added yet.';
+    $('nl').innerHTML=n.map((x,i)=>'<button type="button" data-i="'+i+'"'+(i>=from?' class="new"':'')+' aria-label="Remove '+esc(x)+'"><span>'+esc(x)+'</span><b aria-hidden="true">×</b></button>').join('');
+    ['pa','pb'].forEach((i,k)=>{const v=$(i).value;$(i).innerHTML=n.map(x=>'<option>'+esc(x)+'</option>').join('');$(i).value=n.includes(v)?v:(n[k]??n[0]??'')});if(n[1]&&$('pa').value===$('pb').value)$('pb').value=n.find(x=>x!==$('pa').value);
     f.pairs=f.pairs.filter(p=>p.every(x=>n.includes(x)));
     $('pairs').innerHTML=f.pairs.map((p,i)=>'<button type="button" data-i="'+i+'" aria-label="Unblock '+esc(p.join(' and '))+'">'+esc(p.join(' and '))+' ×</button>').join('');
-    for(const k of['title','names','day'])f[k]=$(k).value;f.noswap=$('noswap').checked;store.set('draft',f)};
-  for(const k of['title','names','day'])$(k).value=f[k];$('noswap').checked=f.noswap;sync();
-  $('f').oninput=e=>{if(!/^p[ab]$/.test(e.target.id))sync()};
+    for(const k of['title','day'])f[k]=$(k).value;f.noswap=$('noswap').checked;store.set('draft',f)};
+  for(const k of['title','day'])$(k).value=f[k];$('noswap').checked=f.noswap;sync();
+  $('f').oninput=e=>{if(e.target.id==='nm')$('nerr').textContent='';else if(!/^p[ab]$/.test(e.target.id))sync()};
+  const addTyped=()=>{$('nerr').textContent='';if($('nm').value.trim())addNames($('nm').value);$('nm').focus()};
+  $('addn').onclick=addTyped;$('addn').onpointerdown=e=>e.preventDefault();
+  $('nm').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();addTyped()}};
+  $('nm').onpaste=e=>{const t=e.clipboardData.getData('text');if(/[\n,]/.test(t.trim())){e.preventDefault();$('nerr').textContent='';addNames(t)}};
+  $('nl').onclick=e=>{const b=e.target.closest('button');if(b){names.splice(+b.dataset.i,1);$('nerr').textContent='';sync()}};
   $('add').onclick=()=>{const a=$('pa').value,b=$('pb').value;$('err').textContent='';if(!a||a===b){$('err').textContent='Choose two different people to block.';return}if(!f.pairs.some(p=>p.includes(a)&&p.includes(b)))f.pairs.push([a,b]);sync()};
   $('pairs').onclick=e=>{const b=e.target.closest('button');if(b){f.pairs.splice(+b.dataset.i,1);sync()}};
-  $('f').onsubmit=async e=>{e.preventDefault();sync();$('go').disabled=true;$('err').textContent='';
-    try{const r=await api('',{...f,action:'create',names:raw()});store.set('events',[{id:r.id,key:r.key,title:f.title||'Secret Santa'},...past].slice(0,20));try{localStorage.removeItem('draft')}catch(x){}location.href='/m/'+r.id+'#'+r.key}
+  $('f').onsubmit=async e=>{e.preventDefault();$('nerr').textContent='';if($('nm').value.trim()&&!addNames($('nm').value)){$('nm').focus();return}sync();if(names.length<3){$('err').textContent='Add at least 3 people.';return}$('go').disabled=true;$('err').textContent='';
+    try{const r=await api('',{...f,action:'create',names});store.set('events',[{id:r.id,key:r.key,title:f.title||'Secret Santa'},...past].slice(0,20));try{localStorage.removeItem('draft')}catch(x){}location.href='/m/'+r.id+'#'+r.key}
     catch(x){$('err').textContent=x.message;$('go').disabled=false}};
 }
 
