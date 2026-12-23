@@ -1,0 +1,14 @@
+{
+  "rewrites": [
+    { "source": "/e/:id", "destination": "/index.html" },
+    { "source": "/m/:id", "destination": "/index.html" }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "Referrer-Policy", "value": "no-referrer" },
+      { "key": "X-Robots-Tag", "value": "noindex" },
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "Content-Security-Policy", "value": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'" }
+    ] }
+  ]
+}
