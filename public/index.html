@@ -35,14 +35,14 @@ label{display:grid;gap:5px;font-weight:600}small{font-weight:400;font-size:14px}
 .go{background:linear-gradient(#dc3550,#b5152d);color:#fff;font-size:18px;box-shadow:0 6px 18px rgba(120,8,30,.5),inset 0 1px 0 rgba(255,255,255,.4)}
 .err{color:#ffc9cf;font-weight:600}.err:empty{display:none}
 #pairs{display:flex;flex-wrap:wrap;gap:8px}#pairs:empty{display:none}#pairs button{font-size:14px;overflow-wrap:anywhere}
-#wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:18px;animation:none}
-.env{position:relative;aspect-ratio:3/2;background:#fffaf5;border-radius:10px;padding:0 10px 11px;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;box-shadow:0 8px 20px rgba(3,20,28,.45);animation:pop .5s cubic-bezier(.3,1.5,.5,1) backwards;animation-delay:calc(var(--i)*35ms)}
-@keyframes pop{from{opacity:0;transform:scale(.6) rotate(-6deg)}}
-.env svg{position:absolute;inset:0;width:100%;height:100%}
-.env span{position:relative;font:600 17px/1.15 Figtree,system-ui,sans-serif;overflow-wrap:anywhere;max-height:2.3em;overflow:hidden}
-.env:disabled{background:#8fa9ac;box-shadow:none}.env:disabled svg{opacity:.35}
 ul{list-style:none;margin:0;padding:0}li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}li span:first-child{overflow-wrap:anywhere}
 .big{font-size:clamp(50px,14vw,84px);text-shadow:0 0 26px rgba(255,190,170,.75)}.mid{text-align:center;padding:40px 22px}.mid .big{animation:name .7s cubic-bezier(.3,1.5,.5,1) backwards}@keyframes name{from{opacity:0;transform:scale(.4)}}
+@keyframes pop{from{opacity:0;transform:scale(.6) rotate(-6deg)}}
+#who{font-size:19px;min-height:58px;font-weight:600;padding-right:14px}#roll{min-height:58px;font-size:20px;display:flex;align-items:center;justify-content:center;gap:12px}#roll:disabled{opacity:.55}
+#dice{height:360px;display:grid;place-content:center;gap:56px;text-align:center}#dice>div{display:flex;gap:64px;justify-content:center;perspective:800px}#dice p{font-size:20px;font-weight:600;text-shadow:0 1px 8px #04202a}
+.die{position:relative;width:84px;height:84px;transform-style:preserve-3d}
+.die i{position:absolute;inset:0;border-radius:14px;background:linear-gradient(135deg,#e23a55,#ab1029);box-shadow:inset 0 0 14px rgba(70,0,14,.55);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:13px;backface-visibility:hidden}
+.die b{width:14px;height:14px;border-radius:50%;background:#fffaf5;place-self:center}
 #open{height:360px;display:grid;place-items:center;perspective:900px}
 #open>div{position:relative;width:270px;height:180px;margin-top:90px;animation:shake .5s ease-in-out .15s,away .35s ease-in 2s forwards}
 #open i{position:absolute;inset:0;border-radius:10px}
@@ -72,7 +72,6 @@ const api=async(p,b)=>{let r,j;try{r=await fetch('/api/santa'+p,b?{method:'POST'
 const day=d=>{const[y,m,q]=d.split('-').map(Number);return new Date(y,m-1,q).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})};
 const info=e=>e.day?'Gift exchange: '+day(e.day):'';
 const ask=(q,t,y)=>new Promise(ok=>{const d=$('dlg');$('dq').textContent=q;$('dt').textContent=t;$('dy').textContent=y;let v=false;$('dy').onclick=()=>{v=true;d.close()};$('dn').onclick=()=>d.close();d.onclose=()=>ok(v);d.showModal()});
-const flap='<svg viewBox="0 0 150 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H150L82 52Q75 57 68 52Z" fill="#f1dfe0"/><path d="M0 0L68 52Q75 57 82 52L150 0" fill="none" stroke="#d3a9ae" stroke-width="1.5"/></svg><svg viewBox="0 0 150 100" aria-hidden="true"><circle cx="75" cy="48" r="12" fill="#b5152d"/><path d="M75 41v14M68 48h14M70 43l10 10M80 43L70 53" stroke="#ffd3d6" stroke-width="1.6"/></svg>';
 
 function home(){
   const past=store.get('events',[]),f=store.get('draft',{title:'Secret Santa',names:'',day:'',noswap:false,pairs:[]});
@@ -103,15 +102,29 @@ function home(){
 async function join(){
   const e=await api('?id='+id);document.title=e.title;
   if(e.me)return result(e,e.me,true);
-  app.innerHTML='<h1>'+esc(e.title)+'</h1><p><strong>Tap your own name.</strong> You can open only one envelope, and it can\'t be undone.</p>'+(info(e)?'<p>'+info(e)+'</p>':'')+'<p id="err" class="dark" role="alert" hidden></p><div id="wall">'+
-    e.people.map(p=>'<button class="env" style="--i:'+p.pid+'" data-p="'+p.pid+'" '+(p.opened?'disabled aria-label="'+esc(p.name)+', already opened"':'')+'>'+flap+'<span>'+esc(p.name)+'</span></button>').join('')+'</div>'+
-    (e.people.some(p=>p.opened)?'<p>Faded envelopes are already opened. If yours is faded and you didn\'t open it, tell the organiser.</p>':'');
-  $('wall').onclick=async ev=>{const b=ev.target.closest('button');if(!b||b.disabled)return;const p=e.people.find(x=>x.pid===+b.dataset.p);
-    if(!await ask('Are you '+p.name+'?','You get one turn on this browser. Make sure nobody else can see your screen.','Yes, open my envelope'))return;
-    try{const r=await api('?id='+id,{action:'claim',pid:p.pid});await openEnvelope();result(e,r.me,false);burst()}
-    catch(x){const m=x.message;await join().catch(()=>{});if($('err')){$('err').textContent=m;$('err').hidden=false;$('err').scrollIntoView({block:'center'})}}};
+  const left=e.people.filter(p=>!p.opened).length;
+  app.innerHTML='<h1>'+esc(e.title)+'</h1>'+(info(e)?'<p>'+info(e)+'</p>':'')+'<form class="card" id="pick"><label for="who"><h2>What\'s your name?</h2><select id="who"><option value="">Choose your name</option>'+
+    e.people.map(p=>'<option value="'+p.pid+'"'+(p.opened?' disabled':'')+'>'+esc(p.name)+(p.opened?' (already played)':'')+'</option>').join('')+'</select></label>'+
+    '<button class="go" id="roll" disabled><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="2" y="2" width="22" height="22" rx="5" fill="#fff"/><g fill="#b5152d"><circle cx="8" cy="8" r="2.3"/><circle cx="18" cy="8" r="2.3"/><circle cx="13" cy="13" r="2.3"/><circle cx="8" cy="18" r="2.3"/><circle cx="18" cy="18" r="2.3"/></g></svg>Roll the dice</button>'+
+    '<p>'+(left?'You can roll only once, so pick your own name.':'Everyone has already played.')+'</p><p class="err" id="err" role="alert"></p></form>';
+  $('who').onchange=()=>{$('roll').disabled=!$('who').value;$('err').textContent=''};
+  $('pick').onsubmit=async ev=>{ev.preventDefault();const p=e.people.find(x=>String(x.pid)===$('who').value);if(!p)return;
+    if(!await ask('Are you '+p.name+'?','You get one roll on this browser. Make sure nobody else can see your screen.','Yes, roll the dice'))return;
+    const draw=api('?id='+id,{action:'claim',pid:p.pid});draw.catch(()=>{});
+    try{await rollDice();const r=await draw;await openEnvelope();result(e,r.me,false);burst()}
+    catch(x){const m=x.message;await join().catch(()=>{});if($('err'))$('err').textContent=m}};
 }
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// Two dice tumble and land on random faces. The server makes the actual draw.
+const PIPS=[[],[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9]],FACE=['','rotateY(0deg)','rotateY(90deg)','rotateX(90deg)','rotateX(-90deg)','rotateY(-90deg)','rotateY(180deg)'],LAND=[[],[0,0],[0,-90],[-90,0],[90,0],[0,90],[0,180]];
+async function rollDice(){
+  if(still)return;
+  const die='<div class="die">'+[1,2,3,4,5,6].map(n=>'<i style="transform:'+FACE[n]+' translateZ(42px)">'+PIPS[n].map(c=>'<b style="grid-area:'+Math.ceil(c/3)+'/'+((c-1)%3+1)+'"></b>').join('')+'</i>').join('')+'</div>';
+  app.innerHTML='<div id="dice" role="status"><div>'+die+die+'</div><p>Rolling for your match…</p></div>';scrollTo(0,0);
+  await Promise.all([...document.querySelectorAll('.die')].map((d,i)=>{const[x,y]=LAND[1+Math.floor(Math.random()*6)],k=i?-1:1,at=(px,py,rx,ry,z)=>'translate('+px+'px,'+py+'px) rotateX('+rx+'deg) rotateY('+ry+'deg) rotateZ('+z+'deg)';
+    return d.animate([{transform:at(-k*230,-420,x+1080,y-k*1080,k*200)},{transform:at(-k*60,34,x+640,y-k*620,k*110),offset:.34,easing:'ease-out'},{transform:at(-k*20,-92,x+390,y-k*360,k*60),offset:.54,easing:'ease-in'},{transform:at(0,18,x+120,y-k*100,k*18),offset:.74,easing:'ease-out'},{transform:at(0,-22,x+30,y-k*24,k*8),offset:.85,easing:'ease-in'},{transform:at(0,0,x,y,k*7)}],{duration:2300+i*200,fill:'forwards',easing:'linear'}).finished}));
+  await new Promise(r=>setTimeout(r,650));
+}
 // The envelope shakes, opens and lifts out a card, then the name appears.
 function openEnvelope(){
   if(still)return;
@@ -137,12 +150,12 @@ function result(e,me,hidden){
 async function manage(){
   const key=location.hash.slice(1),e=await api('?id='+id),link=location.origin+'/e/'+id,n=e.people.filter(p=>p.opened).length;document.title=e.title;
   const text='You\'re invited to '+e.title+'! Open the link, pick your name and see who you\'re buying for: '+link;
-  app.innerHTML='<h1>'+esc(e.title)+'</h1>'+(info(e)?'<p>'+info(e)+'</p>':'')+'<div class="card"><h2>Send this link to the group</h2><input id="lk" readonly aria-label="Invite link" value="'+esc(link)+'"><div class="two"><button class="go" id="cp">Copy link</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(text)+'">Share on WhatsApp</a></div><p>Playing too? <a href="/e/'+id+'">Open your own envelope</a></p></div>'+
-  '<div class="card"><h2>'+n+' of '+e.people.length+' have opened</h2><p>You can see who has opened, but not who they got.</p><ul>'+e.people.map(p=>'<li><span>'+esc(p.name)+'</span><span>'+(p.opened?'<strong>Opened</strong>':'Waiting')+'</span></li>').join('')+'</ul><button id="rf">Refresh</button></div>'+
-  '<div class="dark"><h2>Someone opened the wrong envelope?</h2><p style="margin:8px 0 14px">Redraw gives everyone a new match, and everyone has to open the link again.</p><button id="rd">Redraw all names</button><p id="err" role="alert" style="margin-top:10px"></p></div><p>Keep this page\'s link private. It is your organiser page.</p>';
+  app.innerHTML='<h1>'+esc(e.title)+'</h1>'+(info(e)?'<p>'+info(e)+'</p>':'')+'<div class="card"><h2>Send this link to the group</h2><input id="lk" readonly aria-label="Invite link" value="'+esc(link)+'"><div class="two"><button class="go" id="cp">Copy link</button><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(text)+'">Share on WhatsApp</a></div><p>Playing too? <a href="/e/'+id+'">Roll for your own match</a></p></div>'+
+  '<div class="card"><h2>'+n+' of '+e.people.length+' have played</h2><p>You can see who has played, but not who they got.</p><ul>'+e.people.map(p=>'<li><span>'+esc(p.name)+'</span><span>'+(p.opened?'<strong>Played</strong>':'Waiting')+'</span></li>').join('')+'</ul><button id="rf">Refresh</button></div>'+
+  '<div class="dark"><h2>Someone picked the wrong name?</h2><p style="margin:8px 0 14px">Redraw gives everyone a new match, and everyone has to open the link again.</p><button id="rd">Redraw all names</button><p id="err" role="alert" style="margin-top:10px"></p></div><p>Keep this page\'s link private. It is your organiser page.</p>';
   $('cp').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('cp').textContent='Copied'}catch(x){$('lk').select()}};
   $('rf').onclick=()=>manage().catch(fail);
-  $('rd').onclick=async()=>{if(!await ask('Redraw all names?',n+' opened so far. Their matches will no longer count.','Yes, redraw'))return;try{await api('?id='+id,{action:'redraw',key});await manage();$('err').textContent='Done. Ask everyone to open the link again.'}catch(x){$('err').textContent=x.message}};
+  $('rd').onclick=async()=>{if(!await ask('Redraw all names?',n+' played so far. Their matches will no longer count.','Yes, redraw'))return;try{await api('?id='+id,{action:'redraw',key});await manage();$('err').textContent='Done. Ask everyone to open the link again.'}catch(x){$('err').textContent=x.message}};
 }
 const fail=x=>{app.innerHTML='<h1>That didn\'t work</h1><p>'+esc(x.message)+'</p><p><a href="/">Start a new event</a></p>'};
 (kind==='e'?join():kind==='m'?manage():Promise.resolve(home())).catch(fail);

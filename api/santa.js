@@ -109,7 +109,7 @@ async function claim(req, id, b) {
   if (!Number.isInteger(pid) || !ev.names[pid]) throw new Oops('Pick your name from the list.');
   const t = token(24), ck = 'cl:' + id + ':' + ev.round;
   // HSETNX succeeds only once per name, even if two people tap at the same moment.
-  if (!await redis('HSETNX', ck, String(pid), await sha(t))) throw new Oops(ev.names[pid] + "'s envelope has already been opened. If that wasn't you, tell the organiser.", 409);
+  if (!await redis('HSETNX', ck, String(pid), await sha(t))) throw new Oops(ev.names[pid] + ' has already played. If that wasn\'t you, tell the organiser.', 409);
   await redis('EXPIRE', ck, TTL);
   if ((await load(id)).ev.round !== ev.round) throw new Oops('The names were just redrawn. Please try again.', 409);
   const secure = new URL(req.url).hostname === 'localhost' ? '' : '; Secure';
